@@ -9,7 +9,7 @@
   html, body { margin: 0; padding: 0; }
   body {
     font-family: "Liberation Sans", Arial, Helvetica, sans-serif;
-    font-size: 7.05pt;
+    font-size: 6.95pt;
     line-height: 1.2;
     color: #111;
     -webkit-print-color-adjust: exact; print-color-adjust: exact;
@@ -91,21 +91,14 @@
     <p class="small">Odds compare happens vs. doesn't: p = 0.2 → odds = 0.2/0.8 = 0.25 (“1 to 4”). p = 0.5 → odds 1 → log odds 0.</p>
 
     <h3>Fit it in R</h3>
-<span class="code">spam_fit &lt;- logistic_reg() |&gt;
-  set_engine("glm", family = "binomial") |&gt;
-  fit(spam ~ num_char, data = email)
-tidy(spam_fit)            # log odds
-tidy(spam_fit, exponentiate = TRUE,
-     conf.int = TRUE)     # ORs + CI</span>
-    <p><code>"glm"</code> engine (not "lm"); <code>family = "binomial"</code> gives the logit link.</p>
+    <p><code>logistic_reg() |&gt; set_engine("glm", family = "binomial") |&gt; fit(y ~ x, data)</code>: "glm" engine (not "lm"), binomial = logit link. <code>tidy(fit)</code> → log odds (b); <code>tidy(fit, exponentiate = TRUE, conf.int = TRUE)</code> → ORs (e<sup>b</sup>) + CI.</p>
 
     <h3>Reading the coefficients</h3>
     <ul>
       <li><b>Sign first.</b> + → more likely as x ↑; − → less likely.</li>
       <li><b>Intercept</b> = log odds when every x = 0 (and categorical x at baseline). e<sup>b₀</sup> = odds → odds/(1+odds) = prob.</li>
       <li><b>Slope</b> = change in <i>log odds</i> per 1-unit ↑ in x.</li>
-      <li><b>e<sup>slope</sup> = odds ratio (OR)</b>, the number the odds are <b>multiplied</b> by.</li>
-      <li>% change in odds = (OR − 1) × 100. OR 0.94 → 6% lower; OR 1.55 → 55% higher.</li>
+      <li><b>e<sup>slope</sup> = odds ratio (OR)</b>, the number the odds are <b>multiplied</b> by. OR 0.94 → 6% lower odds; 1.55 → 55% higher.</li>
     </ul>
     <table>
       <tr><th class="c">OR</th><th>Meaning</th><th class="c">log-odds slope</th></tr>
@@ -120,20 +113,18 @@ tidy(spam_fit, exponentiate = TRUE,
       <li>Multiple predictors → add “<b>holding the other predictors constant</b>.”</li>
     </ul>
 
-    <h3>Sentence templates</h3>
-    <div class="tpl"><b>Numeric x:</b> Holding [others] constant, each additional [1 unit of x] multiplies the odds of [outcome] by [OR] ([lo], [hi]), a [|OR−1|×100]% [increase/decrease] in the odds.</div>
-    <div class="tpl"><b>Categorical x:</b> Holding [others] constant, [level] have [OR] ([lo], [hi]) times the odds of [outcome] compared to [baseline].</div>
-    <div class="tpl"><b>Intercept:</b> When [x = 0], the odds of [outcome] are e<sup>b₀</sup>, so the probability is odds/(1+odds) = __%.</div>
-    <h2 class="alt">Practice: round trips</h2>
-    <table>
-      <tr><th>Given</th><th>Do</th><th>Answer</th></tr>
-      <tr><td>p = 0.25</td><td>odds; log odds</td><td>0.333; −1.10</td></tr>
-      <tr><td>η = 0</td><td>p</td><td>odds 1 → p 0.50</td></tr>
-      <tr><td>η = −2.5</td><td>p</td><td>0.082/1.082 = 0.076</td></tr>
-      <tr><td>η = 1.2</td><td>p</td><td>3.32/4.32 = 0.77</td></tr>
-      <tr><td>slope −0.69</td><td>OR</td><td>e<sup>−0.69</sup> ≈ 0.50 (odds halve)</td></tr>
-      <tr><td>OR 2.14</td><td>log-odds slope</td><td>log(2.14) = 0.76</td></tr>
-    </table>
+    <h2 class="alt">b vs. e<sup>b</sup>: which scale am I on?</h2>
+    <div class="box">
+      <b>b scale</b> = what plain <code>tidy()</code> shows for log(y) or logistic models (log y / log odds). <b>e<sup>b</sup> scale</b> = <code>exponentiate = TRUE</code>, <code>tidy_exp</code>, or <code>exp()</code> columns.<br>
+      <b>① Plain y (no log):</b> never exp(). b is in y's units.<br>
+      <b>② CI check:</b> b-scale CI → does it contain <b>0</b>? e<sup>b</sup>-scale CI → does it contain <b>1</b>? <span class="small">(AE 10 superhost: b CI (0.0078, 0.080) excludes 0 ⇔ e<sup>b</sup> CI (1.01, 1.08) excludes 1. Same conclusion, different reference.)</span><br>
+      <b>③ Combining terms:</b> <b>add</b> on the b scale, <b>multiply</b> on the e<sup>b</sup> scale. Private-room slope: 0.182 + 0.102 = 0.284 → e<sup>0.284</sup> = 1.33 (+33%/guest) = 1.20 × 1.11. <span class="r">Not 20% + 11%.</span><br>
+      <b>④ % change</b> = (e<sup>b</sup> − 1) × 100. b &lt; 0 → e<sup>b</sup> &lt; 1 → decrease: 0.56 → 44% lower.<br>
+      <b>⑤ e<sup>b₀</sup>:</b> log-y model → a predicted y in original units (e<sup>5.05</sup> ≈ $156). Logistic → <b>odds</b> → still convert: p = odds/(1+odds).<br>
+      <b>⑥ Interaction model:</b> the group term (Private 0.56) is the gap <b>only at x = 0</b> (0 guests), not everywhere.
+    </div>
+
+    <div class="warn small">Exam traps: mixing up odds and probability · forgetting to exp() · saying “probability increases by OR” · forgetting “holding … constant” · naming the wrong baseline group.</div>
   </div>
 
   <!-- FRONT col 2 -->
@@ -173,35 +164,28 @@ honors           2.14     1.48     3.02</span>
     <ul>
       <li><b>racewhite:</b> Odds of a callback for White-sounding names are 1.55 (1.26, 1.92) times the odds for Black-sounding names (55% higher odds). CI excludes 1.</li>
       <li><b>years_experience:</b> Holding race &amp; honors constant, each extra year multiplies the odds of a callback by 1.03 (1.01, 1.05).</li>
-      <li>OR for race was 1.55 in Model 1 and Model 2: adding experience and honors didn't explain the gap.</li>
-      <li><b>Random assignment</b> of names → groups alike on everything else → gives leverage for a <b>causal</b> claim. Observational data → only association (confounders).</li>
+      <li>racewhite OR stayed 1.55 after adding experience &amp; honors.</li>
+      <li><b>Random assignment</b> → groups alike otherwise → <b>causal</b> leverage. Observational → only association.</li>
     </ul>
 
-    <div class="warn small">Exam traps: mixing up odds and probability · forgetting to exp() · saying “probability increases by OR” · forgetting “holding … constant” · naming the wrong baseline group.</div>
     <h2>Prediction &amp; model evaluation</h2>
     <ul>
       <li><code>spam ~ .</code> = spam predicted by <b>every other</b> variable. <code>spam ~ . - from - sent_email - viagra</code> drops those.</li>
       <li><b>Overfitting:</b> model follows random noise along with the trend (“connect the dots”); great on training data, worse on new data. <b>Underfitting:</b> too simple for the real pattern.</li>
     </ul>
     <div class="warn"><b>Warning: <code>glm.fit: fitted probabilities numerically 0 or 1 occurred</code></b> → a predictor <b>separates</b> the outcome (e.g. a level where every email is spam, or none is). Its estimate and SE blow up, so its OR/CI/p-value are meaningless. <b>Fix:</b> cross-tab categorical predictors vs. outcome, look for a <b>0 cell</b>, drop or combine them, refit.</div>
-<span class="code">table(spam = train_data$spam,
-      from = train_data$from)
-    from
-spam    0    1   # not spam &amp; from = 0:
-   0    0 2841   #   0 emails -&gt; drop from
-   1    2  293</span>
+<p class="small"><code>table(spam, from)</code>: 0 non-spam with from = 0 → drop <code>from</code> (also <code>sent_email</code>, <code>viagra</code>).</p>
 
+    <h3>Sentence templates</h3>
+    <div class="tpl"><b>Numeric x:</b> Holding [others] constant, each additional [1 unit of x] multiplies the odds of [outcome] by [OR] ([lo], [hi]), a [|OR−1|×100]% [increase/decrease] in the odds.</div>
+    <div class="tpl"><b>Categorical x:</b> Holding [others] constant, [level] have [OR] ([lo], [hi]) times the odds of [outcome] compared to [baseline].</div>
+    <div class="tpl"><b>Intercept:</b> When [x = 0], the odds of [outcome] are e<sup>b₀</sup>, so the probability is odds/(1+odds) = __%.</div>
   </div>
 
   <!-- FRONT col 3 -->
   <div class="col">
     <h3>Train / test split</h3>
-<span class="code">set.seed(1067)        # reproducible split
-email_split &lt;- initial_split(email,
-                             prop = 0.80)
-train_data &lt;- training(email_split) # 80%
-test_data  &lt;- testing(email_split)  # 20%</span>
-    <p>Fit on <b>train</b>, evaluate on <b>test</b>. Looking at test data more than once makes it part of model building. Compare models on the <i>same</i> split.</p>
+    <p><code>set.seed()</code> → <code>initial_split(df, prop = 0.80)</code> → <code>training()</code> (80%) / <code>testing()</code> (20%). Fit on <b>train</b>, evaluate on <b>test</b>. Looking at test data more than once makes it part of model building. Compare models on the <i>same</i> split.</p>
 
     <h3>Probability → label: the cutoff</h3>
     <ul>
@@ -209,12 +193,7 @@ test_data  &lt;- testing(email_split)  # 20%</span>
       <li><code>augment(fit, new_data = test_data)</code> adds <code>.pred_class</code>, <code>.pred_0</code>, <code>.pred_1</code>.</li>
       <li>Rare outcome → probs all far below 0.5 → 0.5 cutoff labels everything 0. Start at the <b>base rate</b> (spam ≈ 9%, callbacks ≈ 8%).</li>
     </ul>
-<span class="code">pred &lt;- augment(fit, new_data = test_data) |&gt;
-  mutate(.pred_class = factor(
-    if_else(.pred_1 &gt; 0.09, "1", "0"),
-    levels = c("0", "1")))
-table(predicted = pred$.pred_class,
-      truth = pred$spam)</span>
+    <p>Custom cutoff: <code>mutate(.pred_class = factor(if_else(.pred_1 &gt; 0.09, "1", "0"), levels = c("0","1")))</code>, then <code>table(predicted = ..., truth = ...)</code>.</p>
 
     <h3>Confusion matrix (R's <code>table()</code> layout: 0 first!)</h3>
     <table class="cm">
@@ -236,15 +215,7 @@ table(predicted = pred$.pred_class,
       <li><b>Lower cutoff → sens ↑, spec ↓.</b> Higher cutoff → the reverse. Choose by which mistake costs more.</li>
       <li>A <b>significant predictor ≠ a good classifier</b> (AE 11: race is significant, but 9.7% vs 6.4% callback rates barely separate resumes).</li>
     </ul>
-<span class="code">pred |&gt; accuracy(truth = spam,
-                 estimate = .pred_class)
-pred |&gt; sens(truth = spam, estimate = .pred_class,
-        event_level = "second") # 1 = 2nd level
-pred |&gt; spec(...same args...)
-pred |&gt; roc_curve(truth = spam, .pred_1,
-   event_level = "second") |&gt; autoplot()
-pred |&gt; roc_auc(truth = spam, .pred_1,
-   event_level = "second")</span>
+    <p><b>yardstick:</b> <code>accuracy()</code>, <code>sens()</code>, <code>spec()</code> take <code>truth =, estimate = .pred_class</code>; <code>roc_curve()</code>, <code>roc_auc()</code> take <code>truth =, .pred_1</code>. Add <code>event_level = "second"</code> because 1 is the 2nd level.</p>
     <ul>
       <li><b>ROC curve:</b> sensitivity (y) vs. 1 − specificity (x) across <b>every</b> cutoff. <b>AUC</b> = area under it. 0.5 = coin flip (diagonal), 1 = perfect. Higher = better; best for <b>comparing models</b>. Spam AUC .873; AE 11: Model 1 .529 &lt; Model 2 .567 → Model 2 is better, but both are weak.</li>
     </ul>
@@ -255,6 +226,16 @@ pred |&gt; roc_auc(truth = spam, .pred_1,
       <tr><th>pred 1</th><td>419</td><td>50</td></tr>
     </table>
     <p class="small">Label TN/FN/FP/TP, then compute. <b>Answers:</b> TN 471, FN 34, FP 419, TP 50 · accuracy 521/974 = .535 · sens 50/84 = .595 · spec 471/890 = .529 · FPR = .471.</p>
+    <h2 class="alt">Practice: round trips</h2>
+    <table>
+      <tr><th>Given</th><th>Do</th><th>Answer</th></tr>
+      <tr><td>p = 0.25</td><td>odds; log odds</td><td>0.333; −1.10</td></tr>
+      <tr><td>η = 0</td><td>p</td><td>odds 1 → p 0.50</td></tr>
+      <tr><td>η = −2.5</td><td>p</td><td>0.082/1.082 = 0.076</td></tr>
+      <tr><td>η = 1.2</td><td>p</td><td>3.32/4.32 = 0.77</td></tr>
+      <tr><td>slope −0.69</td><td>OR</td><td>e<sup>−0.69</sup> ≈ 0.50 (odds halve)</td></tr>
+      <tr><td>OR 2.14</td><td>log-odds slope</td><td>log(2.14) = 0.76</td></tr>
+    </table>
   </div>
 
   </div>
@@ -269,11 +250,7 @@ pred |&gt; roc_auc(truth = spam, .pred_1,
   <div class="col">
     <h2>Model checking: residual plot</h2>
     <p><b>Residual</b> = observed − predicted = y − ŷ. Positive → model <b>under</b>-predicted; negative → <b>over</b>-predicted.</p>
-<span class="code">fit_aug &lt;- augment(fit$fit)
-#   adds .fitted, .resid, .std.resid
-ggplot(fit_aug, aes(x = .fitted, y = .resid)) +
-  geom_point(alpha = 0.5) +
-  geom_hline(yintercept = 0, lty = "dashed")</span>
+    <p><code>augment(fit$fit)</code> adds <code>.fitted</code>, <code>.resid</code>, <code>.std.resid</code>. Plot <code>.resid</code> vs. <code>.fitted</code> + <code>geom_hline(yintercept = 0, lty = "dashed")</code>.</p>
     <ul>
       <li><b>Good:</b> random cloud around 0, same spread everywhere, no pattern.</li>
       <li><b>Bad:</b> a curve, or a fan (spread grows with ŷ) → a line is <b>not adequate</b>.</li>
@@ -313,10 +290,6 @@ ggplot(fit_aug, aes(x = .fitted, y = .resid)) +
       <tr><td>categorical x</td><td>difference/ratio vs. the <b>baseline</b> group</td></tr>
       <tr><td>2+ predictors</td><td>add “holding the others constant”</td></tr>
     </table>
-  </div>
-
-  <!-- BACK col 2 -->
-  <div class="col">
     <h2>Main effects vs. interaction</h2>
     <table>
       <tr><th></th><th>Main effects</th><th>Interaction</th></tr>
@@ -325,6 +298,10 @@ ggplot(fit_aug, aes(x = .fitted, y = .resid)) +
       <tr><td>Slopes</td><td><b>one shared</b></td><td><b>one per group</b></td></tr>
       <tr><td>Lines</td><td>parallel</td><td>not parallel</td></tr>
     </table>
+  </div>
+
+  <!-- BACK col 2 -->
+  <div class="col">
     <div class="box"><b>Reading an interaction table</b> (y = b₀ + b₁x + b₂G + b₃x·G):<br>
       Baseline group: intercept <b>b₀</b>, slope <b>b₁</b><br>
       Other group: intercept <b>b₀ + b₂</b>, slope <b>b₁ + b₃</b><br>
@@ -360,6 +337,7 @@ Surface:artistlivingLiving  0.000479</span>
       <tr><td>Books (vol, cover)</td><td>.9275 → .9297 ↑</td><td>.9154 → .9105 ↓</td><td>main</td></tr>
       <tr><td>Paris (Surface, living)</td><td>↑</td><td>.0126 → .0168 ↑</td><td>interaction</td></tr>
       <tr><td>AE 10 + superhost</td><td>.3782 → .3789</td><td>.3781 → .3787</td><td>barely helps</td></tr>
+      <tr><td>AE 10 room type</td><td>.4038 → .4160</td><td>.4036 → .4157 ↑</td><td>interaction</td></tr>
     </table>
 
     <h2 class="gray">Wk 11: Simple linear regression</h2>
@@ -367,7 +345,7 @@ Surface:artistlivingLiving  0.000479</span>
       <li>Response y (y-axis) vs. explanatory x (x-axis). Data = model + error. <b>r</b> is between −1 and 1, has the slope's sign, and measures tightness around a line. Describe a scatterplot by <b>direction, strength, form</b> (+ r).</li>
       <li><code>linear_reg() |&gt; fit(y ~ x, data = df) |&gt; tidy()</code> → ŷ = b₀ + b₁x. Least squares minimizes Σ(residual²). Residuals sum to 0; line passes through (x̄, ȳ).</li>
       <li><b>Slope:</b> each 1-unit ↑ in x → y expected higher/lower by b₁, on average (watch units: 1 unit could be 1,000 lbs). <b>Intercept:</b> y at x = 0, only meaningful if x = 0 is possible or near the data.</li>
-      <li><b>Extrapolation:</b> predicting outside min–max of x. Don't trust it. Penguins: ŷ = −5781 + 49.7·flipper; at 210 mm → 4,656 g; at 100 mm → −812 g (range 172–231 mm).</li>
+      <li><b>Extrapolation:</b> predicting outside min–max of x. Don't trust it. Penguins: ŷ = −5781 + 49.7·flipper; at 210 mm → 4,656 g; at 100 mm → −812 g (range 172–231 mm). <b>HW 5:</b> dem_pct = 28.0 + 0.989·bachelors; 30% → 57.7 ✓; 80% → 107 ✗. That's extrapolation (max county ≈ 60%). dem_pct is a vote share, not a probability.</li>
       <li><b>Categorical x:</b> intercept = mean of baseline; slope = difference from baseline. <code>body_mass ~ sex</code>: 3862 + 683·male → female 3,862 g, male 4,545 g. Number that's really a category → <code>factor()</code> first.</li>
     </ul>
 
@@ -377,14 +355,7 @@ Surface:artistlivingLiving  0.000479</span>
   <div class="col">
     <h2 class="gray">Wk 12: Bootstrap &amp; confidence intervals</h2>
     <p>Statistic (sample) estimates a parameter (population). Bootstrap = estimate variability from one sample: ① resample <b>with replacement</b>, same n ② compute slope ③ repeat (1000×) ④ middle 95% = 95% CI.</p>
-<span class="code">obs &lt;- df |&gt; specify(y ~ x) |&gt; fit()
-set.seed(1117)
-boot &lt;- df |&gt; specify(y ~ x) |&gt;
-  generate(reps = 1000,
-           type = "bootstrap") |&gt; fit()
-get_confidence_interval(boot,
-  point_estimate = obs, level = 0.95,
-  type = "percentile")</span>
+    <p><code>set.seed()</code>; <code>specify(y ~ x) |&gt; generate(reps = 1000, type = "bootstrap") |&gt; fit()</code> → <code>get_confidence_interval(boot, point_estimate = obs, level = 0.95, type = "percentile")</code>. Logged y? exp() both endpoints.</p>
     <div class="tpl">We are 95% confident that for each additional [unit x], [y] is expected to be between [lo] and [hi] [units] higher, on average.</div>
     <ul>
       <li>CI contains <b>0</b> → no relationship is plausible. (For an OR, check <b>1</b>.)</li>
@@ -420,6 +391,10 @@ get_confidence_interval(boot,
       <li><b>Function:</b> name, arguments, body; returns the <b>last value</b>. No default → required. <code>add_tax &lt;- function(price, rate = 0.0725) price*(1+rate)</code>: <code>add_tax(10)</code> = 10.725, <code>add_tax(10, 0.1)</code> = 11.</li>
       <li><code>map(x, f, extra_arg)</code> → list; <code>map_dbl</code> → numeric; <code>map_chr</code> → character (errors if the type doesn't fit). <code>map(urls, scrape) |&gt; list_rbind()</code> stacks the data frames.</li>
     </ul>
+    <div class="box"><b>HW 5 worked examples</b> (dem_pct ~ bachelors_2019, r = 0.774)<br>
+      • <b>Residual:</b> Imperial: observed 62.5, predicted 43.0 → residual +19.4 → model <b>under</b>-predicted.<br>
+      • <b>95% CI</b> (0.800, 1.17): we are 95% confident each extra percentage point of adults with a bachelor's degree goes with a 0.80 to 1.17 point higher Democratic share, on average. Excludes 0.<br>
+      • <b>99% CI</b> (0.736, 1.24): wider (more confident, less precise). Only <code>level</code> changed.</div>
   </div>
 
   </div>
